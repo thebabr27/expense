@@ -420,16 +420,18 @@
                 font-size: 19px;
             }
 
-            #contenuto-giornaliero .table {
+            /* Tabelle uniformi in tutte le schede: stessi ingombri della vista giornaliera */
+            .tab-content .table {
                 font-size: 12px;
             }
 
-            #contenuto-giornaliero .table th,
-            #contenuto-giornaliero .table td {
+            .tab-content .table th,
+            .tab-content .table td {
                 padding: 9px 5px;
+                vertical-align: middle;
             }
 
-            #contenuto-giornaliero .btn {
+            .tab-content .table .btn {
                 padding: 5px 8px;
             }
 
@@ -839,6 +841,20 @@
         });
 
 
+        // Ripristina completamente il modulo dopo una conferma riuscita
+        // (compresi i pulsanti radio e l'eventuale stato di modifica).
+        function resetFormSpesa() {
+            const form = document.getElementById("formSpesa");
+            form.reset();
+            form.querySelectorAll('input[name="modalita"]').forEach(radio => {
+                radio.checked = false;
+            });
+            form.querySelectorAll(".is-valid, .is-invalid").forEach(campo => {
+                campo.classList.remove("is-valid", "is-invalid");
+            });
+            idSpesaInModifica = null;
+        }
+
         // REGISTRAZIONE NUOVA SPESA
         document.getElementById("formSpesa").addEventListener("submit", function (e) {
 
@@ -891,7 +907,7 @@
             localStorage.setItem("bilancio_spese", JSON.stringify(spese));
 
             aggiornaBilancio();
-            this.reset();
+            resetFormSpesa();
 
             bootstrap.Modal.getOrCreateInstance(
                 document.getElementById("modalSpesa")
@@ -981,8 +997,7 @@
 
 
         document.getElementById("modalSpesa").addEventListener("hidden.bs.modal", function () {
-            idSpesaInModifica = null;
-            document.getElementById("formSpesa").reset();
+            resetFormSpesa();
         });
 
         // ========================================
@@ -1385,7 +1400,7 @@
             contenitore.innerHTML = creaTabellaSpese(speseMensili);
             renderSelettoreMesi(annoSelezionato, meseSelezionato);
 
-            document.getElementById("filtroAnnoMese").addEventListener("change", mostraSpeseMensili);
+            document.getElementById("filtroAnnoMese")?.addEventListener("change", mostraSpeseMensili);
         }
 
 
@@ -1426,7 +1441,7 @@
             contenitore.innerHTML = creaTabellaSpese(speseAnnuali);
             renderSelettoreAnni(annoSelezionato);
 
-            document.getElementById("filtroAnno").addEventListener("change", mostraSpeseAnnuali);
+            document.getElementById("filtroAnno")?.addEventListener("change", mostraSpeseAnnuali);
         }
 
 
