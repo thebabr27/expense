@@ -79,6 +79,98 @@
             min-height: 450px;
         }
 
+        .calendario-corrente-card {
+            max-width: 760px;
+        }
+
+        .calendario-corrente-griglia {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .calendario-corrente-giorno-settimana {
+            text-align: center;
+            color: #6c757d;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 5px 0;
+        }
+
+        .calendario-corrente-cella {
+            border: 0;
+            width: 100%;
+            cursor: pointer;
+            min-height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: #f8f9fa;
+            color: #343a40;
+            font-size: 14px;
+        }
+
+        .calendario-corrente-cella.vuota {
+            background: transparent;
+        }
+
+        .calendario-corrente-cella.selezionato {
+            outline: 2px solid #198754;
+            outline-offset: -2px;
+            font-weight: 700;
+        }
+
+        /* In vista settimanale viene evidenziata l'intera riga della settimana */
+        .calendario-corrente-cella.settimana-selezionata {
+            background: #dbeafe;
+            color: #174ea6;
+            border-radius: 0;
+        }
+
+        .calendario-corrente-cella.settimana-inizio {
+            border-radius: 8px 0 0 8px;
+        }
+
+        .calendario-corrente-cella.settimana-fine {
+            border-radius: 0 8px 8px 0;
+        }
+
+        .calendario-corrente-cella.settimana-giorno-scelto {
+            outline: 2px solid #198754;
+            outline-offset: -2px;
+            font-weight: 700;
+        }
+
+        .calendario-corrente-istruzione {
+            margin-top: -8px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            color: #6c757d;
+        }
+
+        .calendario-corrente-cella.oggi {
+            background: #0d6efd;
+            color: #fff;
+            font-weight: 700;
+            box-shadow: 0 0 0 2px rgba(13, 110, 253, .18);
+        }
+
+        @media (max-width: 576px) {
+            .calendario-corrente-card {
+                max-width: 100%;
+            }
+            .calendario-corrente-griglia {
+                gap: 4px;
+            }
+            .calendario-corrente-cella {
+                min-height: 34px;
+                font-size: 12px;
+                border-radius: 6px;
+            }
+        }
+
+
         .section-title {
             font-weight: 600;
             margin-bottom: 5px;
@@ -248,10 +340,31 @@
         </div>
     </header>
 
-
+    <!-- CALENDARIO MENSILE STATICO: MESE CORRENTE -->
+    <section class="container-fluid px-4 pt-3" aria-label="Calendario del mese corrente">
+        <div class="card shadow-sm mb-3 calendario-corrente-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <div class="text-muted small">Calendario</div>
+                        <h5 class="mb-0 fw-semibold" id="calendarioCorrenteTitolo">Mese corrente</h5>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="calendarioMesePrecedente" aria-label="Mese precedente"><i class="bi bi-chevron-left"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="calendarioMeseSuccessivo" aria-label="Mese successivo"><i class="bi bi-chevron-right"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="calendarioVaiOggi">Oggi</button>
+                    </div>
+                </div>
+                <input type="hidden" id="filtroData" value="">
+                <input type="hidden" id="filtroSettimana" value="">
+                <div id="calendarioCorrenteIstruzione" class="calendario-corrente-istruzione">Seleziona un giorno</div>
+                <div id="calendarioCorrente" class="calendario-corrente-griglia"></div>
+            </div>
+        </div>
+    </section>
 
     <!-- AZIONI PRINCIPALI -->
-    <div class="container-fluid px-4 pt-3">
+    <div class="container-fluid px-4 pt-1">
 
         <div class="d-flex justify-content-end gap-2 mb-3">
 
@@ -527,10 +640,20 @@
                                 <option value="annuale">Annuale</option>
                             </select>
                         </div>
-                        <div class="mb-3">
+                        <div class="form-check form-switch mb-1">
+                            <input class="form-check-input" type="checkbox" role="switch" id="budgetCalcolato">
+                            <label class="form-check-label" for="budgetCalcolato">Calcola automaticamente dal budget mensile</label>
+                        </div>
+                        <div class="form-text mb-3" id="testoCalcoloBudget">Il budget viene ricavato automaticamente dal mensile.</div>
+                        <div class="mb-3" id="contenitoreImportoBudget">
                             <label class="form-label" for="importoBudget">Importo (€)</label>
                             <input type="number" class="form-control form-control-lg" id="importoBudget"
                                 min="0.01" step="0.01" placeholder="Es. 500,00" required>
+                        </div>
+                        <div class="mb-3 d-none" id="contenitoreAggiunteAnnuali">
+                            <label class="form-label" for="aggiunteAnnuali">Aggiunte annuali (€)</label>
+                            <input type="number" class="form-control" id="aggiunteAnnuali" min="0" step="0.01" value="0" placeholder="Es. tredicesima">
+                            <div class="form-text">Il budget annuale sarà: budget mensile × 12 + aggiunte.</div>
                         </div>
                         <div class="form-text mb-3">Puoi impostare un budget per ogni frequenza. Se ne esiste già uno, puoi modificarlo.</div>
                         <div class="d-flex justify-content-between align-items-center mb-2">
@@ -650,9 +773,29 @@
         }
         const etichetteBudget = { giornaliero: "Giornaliero", settimanale: "Settimanale", mensile: "Mensile", annuale: "Annuale" };
         let tipoBudgetInModifica = null;
+        const configBudgetSalvata = JSON.parse(localStorage.getItem("bilancio_budget_config") || "null") || {};
+        const budgetConfig = {
+            calcolati: { giornaliero: true, settimanale: true, mensile: false, annuale: true, ...(configBudgetSalvata.calcolati || {}) },
+            aggiunteAnnuali: Number(configBudgetSalvata.aggiunteAnnuali) || 0
+        };
+
+        function aggiornaBudgetCalcolati() {
+            const mensile = Number(budgets.mensile) || 0;
+            if (budgetConfig.calcolati.giornaliero) budgets.giornaliero = mensile / 30;
+            if (budgetConfig.calcolati.settimanale) budgets.settimanale = (mensile / 30) * 7;
+            if (budgetConfig.calcolati.annuale) budgets.annuale = mensile * 12 + budgetConfig.aggiunteAnnuali;
+        }
+
+        function salvaConfigBudget() {
+            localStorage.setItem("bilancio_budget_config", JSON.stringify(budgetConfig));
+        }
 
 
         // ========================================
+        aggiornaBudgetCalcolati();
+        salvaArchivioBudget();
+        salvaConfigBudget();
+
         // FUNZIONI GENERALI
         // ========================================
 
@@ -700,6 +843,7 @@
         function renderListaBudget() {
             const contenitore = document.getElementById("listaBudget");
             const tipi = ["giornaliero", "settimanale", "mensile", "annuale"];
+            aggiornaBudgetCalcolati();
             const presenti = tipi.filter(tipo => Number(budgets[tipo]) > 0);
             if (!presenti.length) {
                 contenitore.innerHTML = '<div class="text-muted small py-2">Nessun budget impostato.</div>';
@@ -707,7 +851,7 @@
             }
             contenitore.innerHTML = presenti.map(tipo => `
                 <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
-                    <div><div class="fw-semibold">${etichetteBudget[tipo]}</div>
+                    <div><div class="fw-semibold">${etichetteBudget[tipo]}${budgetConfig.calcolati[tipo] ? ' <span class="badge text-bg-info">Calcolato</span>' : ''}</div>
                     <div class="text-primary">${formatEuro(Number(budgets[tipo]))}</div></div>
                     <div class="d-flex gap-1">
                         <button type="button" class="btn btn-sm btn-outline-primary" onclick="modificaBudget('${tipo}')" aria-label="Modifica budget ${etichetteBudget[tipo]}"><i class="bi bi-pencil"></i></button>
@@ -716,11 +860,39 @@
                 </div>`).join("");
         }
 
+        function aggiornaCampiFormBudget() {
+            const tipo = document.getElementById("tipoBudget").value;
+            const calcolato = document.getElementById("budgetCalcolato").checked;
+            const inputImporto = document.getElementById("importoBudget");
+            const contenitoreAggiunte = document.getElementById("contenitoreAggiunteAnnuali");
+            inputImporto.disabled = calcolato;
+            inputImporto.required = !calcolato;
+            document.getElementById("contenitoreImportoBudget").classList.toggle("opacity-50", calcolato);
+            contenitoreAggiunte.classList.toggle("d-none", tipo !== "annuale" || !calcolato);
+            document.getElementById("budgetCalcolato").disabled = tipo === "mensile";
+            const spiegazioni = {
+                giornaliero: "Calcolo: budget mensile ÷ 30. Il mese viene convenzionalmente considerato di 30 giorni.",
+                settimanale: "Calcolo: (budget mensile ÷ 30) × 7.",
+                mensile: "Il budget mensile è il valore di riferimento e va inserito manualmente.",
+                annuale: "Calcolo: budget mensile × 12 + aggiunte annuali (ad esempio la tredicesima)."
+            };
+            document.getElementById("testoCalcoloBudget").textContent = spiegazioni[tipo];
+        }
+
+        document.getElementById("tipoBudget").addEventListener("change", function () {
+            document.getElementById("budgetCalcolato").checked = !!budgetConfig.calcolati[this.value];
+            aggiornaCampiFormBudget();
+        });
+        document.getElementById("budgetCalcolato").addEventListener("change", aggiornaCampiFormBudget);
+
         function resetFormBudget() {
             tipoBudgetInModifica = null;
             document.getElementById("tipoBudget").disabled = false;
             document.getElementById("tipoBudget").value = "giornaliero";
             document.getElementById("importoBudget").value = "";
+            document.getElementById("aggiunteAnnuali").value = budgetConfig.aggiunteAnnuali;
+            document.getElementById("budgetCalcolato").checked = true;
+            aggiornaCampiFormBudget();
             document.getElementById("salvaBudgetBtn").textContent = "Salva budget";
         }
 
@@ -729,9 +901,12 @@
             tipoBudgetInModifica = tipo;
             document.getElementById("tipoBudget").value = tipo;
             document.getElementById("tipoBudget").disabled = true;
-            document.getElementById("importoBudget").value = budgets[tipo];
+            document.getElementById("importoBudget").value = budgets[tipo] || "";
+            document.getElementById("budgetCalcolato").checked = !!budgetConfig.calcolati[tipo];
+            document.getElementById("aggiunteAnnuali").value = budgetConfig.aggiunteAnnuali;
+            aggiornaCampiFormBudget();
             document.getElementById("salvaBudgetBtn").textContent = "Aggiorna budget";
-            document.getElementById("importoBudget").focus();
+            if (!budgetConfig.calcolati[tipo]) document.getElementById("importoBudget").focus();
         }
 
         function eliminaBudget(tipo) {
@@ -746,9 +921,17 @@
         document.getElementById("formBudget").addEventListener("submit", function (e) {
             e.preventDefault();
             const tipo = tipoBudgetInModifica || document.getElementById("tipoBudget").value;
+            const calcolato = tipo !== "mensile" && document.getElementById("budgetCalcolato").checked;
             const valore = Number(document.getElementById("importoBudget").value);
-            if (!etichetteBudget[tipo] || !Number.isFinite(valore) || valore <= 0) return;
-            budgets[tipo] = valore;
+            if (!etichetteBudget[tipo]) return;
+            budgetConfig.calcolati[tipo] = calcolato;
+            if (tipo === "annuale") budgetConfig.aggiunteAnnuali = Math.max(0, Number(document.getElementById("aggiunteAnnuali").value) || 0);
+            if (!calcolato) {
+                if (!Number.isFinite(valore) || valore <= 0) return;
+                budgets[tipo] = valore;
+            }
+            aggiornaBudgetCalcolati();
+            salvaConfigBudget();
             salvaArchivioBudget();
             renderListaBudget();
             resetFormBudget();
@@ -846,6 +1029,9 @@
         function preparaNuovoBudget(tipo) {
             resetFormBudget();
             document.getElementById("tipoBudget").value = tipo;
+            document.getElementById("budgetCalcolato").checked = !!budgetConfig.calcolati[tipo];
+            document.getElementById("aggiunteAnnuali").value = budgetConfig.aggiunteAnnuali;
+            aggiornaCampiFormBudget();
         }
 
         // FUNZIONI DI SUPPORTO PER LE VISTE
@@ -992,26 +1178,11 @@
 
             aggiornaBudgetCard("settimanale", speseSettimanali);
 
-            const toolbarHTML = `
-        <div>
-            <label class="form-label mb-1">Seleziona una data</label>
-            <input type="date"
-                   id="filtroSettimana"
-                   class="form-control"
-                   value="${dataSelezionata}">
-            <div class="small text-muted mt-1">
-                ${formatDataBreve(dataInizio)} - ${formatDataBreve(dataFine)}
-            </div>
-        </div>
-    `;
-
-            aggiornaFiltroPeriodo("settimanale", toolbarHTML);
-
+            document.getElementById("filtroSettimana").value = dataSelezionata;
+            document.getElementById("budgetFiltroPeriodo").innerHTML = `
+                <div class="small text-muted">Settimana: ${formatDataBreve(dataInizio)} - ${formatDataBreve(dataFine)}</div>
+            `;
             contenitore.innerHTML = creaTabellaSpese(speseSettimanali);
-
-            document.getElementById("filtroSettimana").addEventListener("change", function () {
-                mostraSpeseSettimanali();
-            });
         }
 
 
@@ -1144,12 +1315,10 @@
 
             aggiornaBudgetCard("giornaliero", speseGiornaliere);
 
-            const filtroHTML = `
-                <div>
-                    <label class="form-label mb-1">Seleziona data</label>
-                    <input type="date" id="filtroData" class="form-control" value="${dataSelezionata}">
-                </div>`;
-            aggiornaFiltroPeriodo("giornaliero", filtroHTML);
+            document.getElementById("filtroData").value = dataSelezionata;
+            document.getElementById("budgetFiltroPeriodo").innerHTML = `
+                <div class="small text-muted">Giorno selezionato: ${formatDataBreve(dataSelezionata)}</div>
+            `;
 
             let html = `
             <div class="table-responsive">
@@ -1236,10 +1405,6 @@
 
             contenitore.innerHTML = html;
 
-            document.getElementById("filtroData").addEventListener("change", function () {
-                mostraSpeseGiornaliere();
-            });
-
         }
 
 
@@ -1303,6 +1468,7 @@
                     "annuale-tab": mostraSpeseAnnuali
                 };
                 viste[this.id]?.();
+                renderCalendarioCorrente();
             });
         });
 
@@ -1310,12 +1476,144 @@
         // AGGIORNAMENTO COMPLETO BILANCIO
         // ========================================
         function aggiornaBilancio() {
+            aggiornaBudgetCalcolati();
+            salvaArchivioBudget();
             mostraSpeseGiornaliere();
             mostraSpeseSettimanali();
             mostraSpeseMensili();
             mostraSpeseAnnuali();
         }
 
+
+        // Calendario superiore interattivo: seleziona la data e sfoglia i mesi.
+        let meseCalendarioVisualizzato = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+
+        function renderCalendarioCorrente(meseRiferimento = null) {
+            const contenitore = document.getElementById("calendarioCorrente");
+            const titolo = document.getElementById("calendarioCorrenteTitolo");
+            if (!contenitore || !titolo) return;
+
+            if (meseRiferimento) {
+                meseCalendarioVisualizzato = new Date(
+                    meseRiferimento.getFullYear(), meseRiferimento.getMonth(), 1
+                );
+            }
+
+            const oggi = new Date();
+            const dataOggi = dataLocale(oggi);
+            const inputGiorno = document.getElementById("filtroData");
+            const inputSettimana = document.getElementById("filtroSettimana");
+            if (inputGiorno && !inputGiorno.value) inputGiorno.value = dataOggi;
+            if (inputSettimana && !inputSettimana.value) inputSettimana.value = dataOggi;
+            const vistaAttiva = tipoSchedaAttiva();
+            const selezioneSettimanale = vistaAttiva === "settimanale";
+            const dataSelezionata = (selezioneSettimanale ? inputSettimana?.value : inputGiorno?.value) || dataOggi;
+            const istruzione = document.getElementById("calendarioCorrenteIstruzione");
+            if (istruzione) {
+                istruzione.textContent = selezioneSettimanale
+                    ? "Vista settimanale: seleziona un giorno per evidenziare e visualizzare tutta la settimana (lunedì–domenica)."
+                    : "Seleziona un giorno del calendario per visualizzare il periodo corrispondente.";
+            }
+
+            const dataRiferimento = dataDaStringa(dataSelezionata);
+            const lunediSelezionato = new Date(dataRiferimento);
+            const offsetSettimana = (lunediSelezionato.getDay() + 6) % 7;
+            lunediSelezionato.setDate(lunediSelezionato.getDate() - offsetSettimana);
+            const domenicaSelezionata = new Date(lunediSelezionato);
+            domenicaSelezionata.setDate(domenicaSelezionata.getDate() + 6);
+
+            const anno = meseCalendarioVisualizzato.getFullYear();
+            const mese = meseCalendarioVisualizzato.getMonth();
+            const primoGiorno = new Date(anno, mese, 1);
+            const giorniNelMese = new Date(anno, mese + 1, 0).getDate();
+            const offsetLunedi = (primoGiorno.getDay() + 6) % 7;
+
+            titolo.textContent = meseCalendarioVisualizzato.toLocaleDateString("it-IT", {
+                month: "long", year: "numeric"
+            }).replace(/^\p{L}/u, lettera => lettera.toUpperCase());
+
+            const nomiGiorni = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+            let html = nomiGiorni.map(nome =>
+                `<div class="calendario-corrente-giorno-settimana">${nome}</div>`
+            ).join("");
+
+            for (let i = 0; i < offsetLunedi; i++) {
+                html += '<div class="calendario-corrente-cella vuota" aria-hidden="true"></div>';
+            }
+
+            for (let giorno = 1; giorno <= giorniNelMese; giorno++) {
+                const data = new Date(anno, mese, giorno);
+                const valore = dataLocale(data);
+                const nellaSettimana = selezioneSettimanale &&
+                    data >= lunediSelezionato && data <= domenicaSelezionata;
+                const classi = [
+                    "calendario-corrente-cella",
+                    selezioneSettimanale && nellaSettimana ? "settimana-selezionata" : "",
+                    selezioneSettimanale && valore === dataLocale(lunediSelezionato) ? "settimana-inizio" : "",
+                    selezioneSettimanale && valore === dataLocale(domenicaSelezionata) ? "settimana-fine" : "",
+                    selezioneSettimanale && valore === dataSelezionata ? "settimana-giorno-scelto" : (!selezioneSettimanale && valore === dataSelezionata ? "selezionato" : ""),
+                    valore === dataOggi ? "oggi" : ""
+                ].filter(Boolean).join(" ");
+                html += `<button type="button" class="${classi}" data-calendario-data="${valore}" aria-label="Seleziona ${data.toLocaleDateString('it-IT')}">${giorno}</button>`;
+            }
+
+            contenitore.innerHTML = html;
+        }
+
+        function selezionaDataCalendario(valore) {
+            const inputGiorno = document.getElementById("filtroData");
+            const inputSettimana = document.getElementById("filtroSettimana");
+            if (inputGiorno) inputGiorno.value = valore;
+            if (inputSettimana) inputSettimana.value = valore;
+
+            const scheda = tipoSchedaAttiva();
+            if (scheda === "giornaliero") {
+                mostraSpeseGiornaliere();
+            } else if (scheda === "settimanale") {
+                mostraSpeseSettimanali();
+            } else if (scheda === "mensile") {
+                const data = dataDaStringa(valore);
+                const meseSelect = document.getElementById("filtroMese");
+                const annoInput = document.getElementById("filtroAnnoMese");
+                if (meseSelect) meseSelect.value = String(data.getMonth() + 1);
+                if (annoInput) annoInput.value = String(data.getFullYear());
+                mostraSpeseMensili();
+            } else if (scheda === "annuale") {
+                const annoInput = document.getElementById("filtroAnno");
+                if (annoInput) annoInput.value = valore.slice(0, 4);
+                mostraSpeseAnnuali();
+            }
+
+            renderCalendarioCorrente(dataDaStringa(valore));
+        }
+
+        function collegaCalendarioSuperiore() {
+            const griglia = document.getElementById("calendarioCorrente");
+            if (!griglia || griglia.dataset.collegato === "true") return;
+            griglia.dataset.collegato = "true";
+            griglia.addEventListener("click", evento => {
+                const giorno = evento.target.closest("[data-calendario-data]");
+                if (giorno) selezionaDataCalendario(giorno.dataset.calendarioData);
+            });
+
+            document.getElementById("calendarioMesePrecedente")?.addEventListener("click", () => {
+                renderCalendarioCorrente(new Date(
+                    meseCalendarioVisualizzato.getFullYear(),
+                    meseCalendarioVisualizzato.getMonth() - 1, 1
+                ));
+            });
+            document.getElementById("calendarioMeseSuccessivo")?.addEventListener("click", () => {
+                renderCalendarioCorrente(new Date(
+                    meseCalendarioVisualizzato.getFullYear(),
+                    meseCalendarioVisualizzato.getMonth() + 1, 1
+                ));
+            });
+            document.getElementById("calendarioVaiOggi")?.addEventListener("click", () => {
+                const oggi = new Date();
+                selezionaDataCalendario(dataLocale(oggi));
+                renderCalendarioCorrente(oggi);
+            });
+        }
 
         // ========================================
         // INIZIALIZZAZIONE APPLICAZIONE
@@ -1325,6 +1623,8 @@
 
             renderListaBudget();
             resetFormBudget();
+            renderCalendarioCorrente();
+            collegaCalendarioSuperiore();
 
             aggiornaBilancio();
 
