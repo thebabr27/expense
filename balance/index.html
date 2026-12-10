@@ -80,7 +80,123 @@
         }
 
         .calendario-corrente-card {
-            max-width: 760px;
+            max-width: 100%;
+        }
+
+        /* Selettore annuale: dodici mini calendari, uno per mese. */
+        .calendario-mesi-griglia {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 7px;
+        }
+
+        /* Selettore anni per la vista annuale */
+        .calendario-anni-griglia {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .calendario-anno-card {
+            min-height: 58px;
+            border: 1px solid #dee2e6;
+            border-radius: 9px;
+            background: #fff;
+            color: #343a40;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .calendario-anno-card.selezionato {
+            color: #fff;
+            background: #0d6efd;
+            border-color: #0d6efd;
+            box-shadow: 0 0 0 2px rgba(13,110,253,.15);
+        }
+
+        .calendario-mese-card {
+            width: 100%;
+            min-width: 0;
+            padding: 6px 7px;
+            border: 1px solid #dee2e6;
+            border-radius: 10px;
+            background: #fff;
+            color: #343a40;
+            text-align: left;
+            cursor: pointer;
+            transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+        }
+
+        .calendario-mese-card:hover {
+            border-color: #86b7fe;
+            box-shadow: 0 2px 8px rgba(13, 110, 253, .10);
+        }
+
+        .calendario-mese-card.selezionato {
+            background: #0d6efd;
+            border-color: #0d6efd;
+            color: #fff;
+            box-shadow: 0 0 0 2px rgba(13, 110, 253, .16);
+        }
+
+        .calendario-mese-nome {
+            display: block;
+            margin-bottom: 3px;
+            font-size: 12px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .calendario-mese-mini {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 1px;
+            text-align: center;
+        }
+
+        .calendario-mese-mini span {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            aspect-ratio: auto;
+            height: 11px;
+            font-size: 8px;
+            line-height: 1;
+            border-radius: 4px;
+        }
+
+        .calendario-mese-mini .giorno-settimana {
+            font-weight: 700;
+            opacity: .7;
+        }
+
+        .calendario-mese-card.selezionato .calendario-mese-mini span {
+            color: #fff;
+        }
+
+        .calendario-mese-mini .giorno-oggi {
+            background: rgba(13, 110, 253, .14);
+            font-weight: 800;
+        }
+
+        .calendario-mese-card.selezionato .calendario-mese-mini .giorno-oggi {
+            background: rgba(255, 255, 255, .24);
+        }
+
+        @media (max-width: 768px) {
+            .calendario-mesi-griglia {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 5px;
+            }
+            .calendario-mese-card { padding: 5px 3px; border-radius: 7px; }
+            .calendario-mese-nome { font-size: 10px; margin-bottom: 2px; }
+            .calendario-mese-mini { gap: 0; }
+            .calendario-mese-mini span { height: 10px; font-size: 7px; border-radius: 2px; }
+        }
+
+        @media (max-width: 420px) {
+            .calendario-mesi-griglia { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .calendario-anni-griglia { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         }
 
         .calendario-corrente-griglia {
@@ -225,8 +341,17 @@
 
         .nav-tabs .nav-link {
             width: 100%;
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
             text-align: center;
+            line-height: 1.2;
+            white-space: nowrap;
+            box-sizing: border-box;
         }
+        .nav-tabs .nav-link i { line-height: 1; }
 
 
         /* NAVIGAZIONE MOBILE */
@@ -247,7 +372,11 @@
 
             .nav-tabs .nav-link {
                 width: 100%;
-                padding: 11px 1px;
+                min-height: 42px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 8px 1px;
                 font-size: 10px;
                 font-weight: 600;
                 color: #495057;
@@ -344,21 +473,43 @@
     <section class="container-fluid px-4 pt-3" aria-label="Calendario del mese corrente">
         <div class="card shadow-sm mb-3 calendario-corrente-card">
             <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <div>
-                        <div class="text-muted small">Calendario</div>
-                        <h5 class="mb-0 fw-semibold" id="calendarioCorrenteTitolo">Mese corrente</h5>
+                <div id="calendarioGiorniArea">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <div class="text-muted small">Calendario</div>
+                            <h5 class="mb-0 fw-semibold" id="calendarioCorrenteTitolo">Mese corrente</h5>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="calendarioMesePrecedente" aria-label="Mese precedente"><i class="bi bi-chevron-left"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="calendarioMeseSuccessivo" aria-label="Mese successivo"><i class="bi bi-chevron-right"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="calendarioVaiOggi">Oggi</button>
+                        </div>
                     </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-secondary" id="calendarioMesePrecedente" aria-label="Mese precedente"><i class="bi bi-chevron-left"></i></button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" id="calendarioMeseSuccessivo" aria-label="Mese successivo"><i class="bi bi-chevron-right"></i></button>
-                        <button type="button" class="btn btn-sm btn-outline-primary" id="calendarioVaiOggi">Oggi</button>
-                    </div>
+                    <input type="hidden" id="filtroData" value="">
+                    <input type="hidden" id="filtroSettimana" value="">
+                    <div id="calendarioCorrenteIstruzione" class="calendario-corrente-istruzione">Seleziona un giorno</div>
+                    <div id="calendarioCorrente" class="calendario-corrente-griglia"></div>
                 </div>
-                <input type="hidden" id="filtroData" value="">
-                <input type="hidden" id="filtroSettimana" value="">
-                <div id="calendarioCorrenteIstruzione" class="calendario-corrente-istruzione">Seleziona un giorno</div>
-                <div id="calendarioCorrente" class="calendario-corrente-griglia"></div>
+                <div id="calendarioMesiArea" class="d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="text-muted small">Selezione mensile</div>
+                            <h5 class="mb-0 fw-semibold" id="calendarioMesiTitolo">Scegli un mese</h5>
+                        </div>
+                        <div class="small text-muted">Tocca un mese per visualizzare le spese</div>
+                    </div>
+                    <div id="calendarioMesiGriglia" class="calendario-mesi-griglia"></div>
+                </div>
+                <div id="calendarioAnniArea" class="d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="text-muted small">Selezione annuale</div>
+                            <h5 class="mb-0 fw-semibold" id="calendarioAnniTitolo">Scegli un anno</h5>
+                        </div>
+                        <div class="small text-muted">Tocca un anno per visualizzare le spese</div>
+                    </div>
+                    <div id="calendarioAnniGriglia" class="calendario-anni-griglia"></div>
+                </div>
             </div>
         </div>
     </section>
@@ -1212,47 +1363,28 @@
 
             aggiornaBudgetCard("mensile", speseMensili);
 
-            const nomiMesi = [
-                "Gennaio", "Febbraio", "Marzo", "Aprile",
-                "Maggio", "Giugno", "Luglio", "Agosto",
-                "Settembre", "Ottobre", "Novembre", "Dicembre"
-            ];
-
-            const opzioniMese = nomiMesi.map((nome, indice) => `
-        <option value="${indice + 1}"
-            ${meseSelezionato === indice + 1 ? "selected" : ""}>
-            ${nome}
-        </option>
-    `).join("");
-
             const toolbarHTML = `
-        <div class="d-flex gap-2 flex-wrap">
-            <div>
-                <label class="form-label mb-1">Mese</label>
-                <select id="filtroMese" class="form-select">
-                    ${opzioniMese}
-                </select>
-            </div>
-
-            <div>
-                <label class="form-label mb-1">Anno</label>
-                <input type="number"
-                       id="filtroAnnoMese"
-                       class="form-control"
-                       min="2000"
-                       max="2100"
-                       value="${annoSelezionato}">
-            </div>
-        </div>
-    `;
+                <div class="d-flex gap-2 flex-wrap align-items-end">
+                    <input type="hidden" id="filtroMese" value="${meseSelezionato}">
+                    <div>
+                        <label class="form-label mb-1">Anno</label>
+                        <input type="number"
+                               id="filtroAnnoMese"
+                               class="form-control"
+                               min="2000"
+                               max="2100"
+                               value="${annoSelezionato}">
+                    </div>
+                </div>
+            `;
 
             const contenitore = document.getElementById("contenuto-mensile");
 
             aggiornaFiltroPeriodo("mensile", toolbarHTML);
 
             contenitore.innerHTML = creaTabellaSpese(speseMensili);
+            renderSelettoreMesi(annoSelezionato, meseSelezionato);
 
-            document.getElementById("filtroMese").addEventListener("change", mostraSpeseMensili);
             document.getElementById("filtroAnnoMese").addEventListener("change", mostraSpeseMensili);
         }
 
@@ -1292,6 +1424,7 @@
             aggiornaFiltroPeriodo("annuale", toolbarHTML);
 
             contenitore.innerHTML = creaTabellaSpese(speseAnnuali);
+            renderSelettoreAnni(annoSelezionato);
 
             document.getElementById("filtroAnno").addEventListener("change", mostraSpeseAnnuali);
         }
@@ -1488,6 +1621,93 @@
         // Calendario superiore interattivo: seleziona la data e sfoglia i mesi.
         let meseCalendarioVisualizzato = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
+        function renderSelettoreMesi(annoSelezionato, meseSelezionato) {
+            const griglia = document.getElementById("calendarioMesiGriglia");
+            const titolo = document.getElementById("calendarioMesiTitolo");
+            if (!griglia || !titolo) return;
+
+            const nomiMesi = [
+                "Gennaio", "Febbraio", "Marzo", "Aprile",
+                "Maggio", "Giugno", "Luglio", "Agosto",
+                "Settembre", "Ottobre", "Novembre", "Dicembre"
+            ];
+            const nomiGiorni = ["L", "M", "M", "G", "V", "S", "D"];
+            const oggi = new Date();
+            const dataOggi = dataLocale(oggi);
+            titolo.textContent = `Anno ${annoSelezionato}`;
+
+            griglia.innerHTML = nomiMesi.map((nome, indice) => {
+                const mese = indice + 1;
+                const primoGiorno = new Date(annoSelezionato, indice, 1);
+                const giorniNelMese = new Date(annoSelezionato, indice + 1, 0).getDate();
+                const offsetLunedi = (primoGiorno.getDay() + 6) % 7;
+                const selezionato = mese === meseSelezionato;
+                let giorniHTML = nomiGiorni.map(g =>
+                    `<span class="giorno-settimana">${g}</span>`
+                ).join("");
+
+                for (let vuoto = 0; vuoto < offsetLunedi; vuoto++) {
+                    giorniHTML += "<span aria-hidden=\"true\"></span>";
+                }
+                for (let giorno = 1; giorno <= giorniNelMese; giorno++) {
+                    const valore = dataLocale(new Date(annoSelezionato, indice, giorno));
+                    giorniHTML += `<span class="${valore === dataOggi ? "giorno-oggi" : ""}">${giorno}</span>`;
+                }
+
+                return `
+                    <button type="button"
+                            class="calendario-mese-card ${selezionato ? "selezionato" : ""}"
+                            data-mese="${mese}"
+                            aria-pressed="${selezionato}"
+                            aria-label="Seleziona ${nome} ${annoSelezionato}">
+                        <span class="calendario-mese-nome">${nome}</span>
+                        <span class="calendario-mese-mini">${giorniHTML}</span>
+                    </button>
+                `;
+            }).join("");
+        }
+
+        function collegaSelettoreMesi() {
+            const griglia = document.getElementById("calendarioMesiGriglia");
+            if (!griglia || griglia.dataset.collegato === "true") return;
+            griglia.dataset.collegato = "true";
+            griglia.addEventListener("click", evento => {
+                const card = evento.target.closest("[data-mese]");
+                if (!card) return;
+                const meseInput = document.getElementById("filtroMese");
+                const annoInput = document.getElementById("filtroAnnoMese");
+                if (!meseInput || !annoInput) return;
+                meseInput.value = card.dataset.mese;
+                mostraSpeseMensili();
+            });
+        }
+
+        function renderSelettoreAnni(annoSelezionato) {
+            const griglia = document.getElementById("calendarioAnniGriglia");
+            const titolo = document.getElementById("calendarioAnniTitolo");
+            if (!griglia || !titolo) return;
+            titolo.textContent = `Anno ${annoSelezionato}`;
+            const inizio = annoSelezionato - 5;
+            griglia.innerHTML = Array.from({ length: 12 }, (_, i) => inizio + i).map(anno => `
+                <button type="button" class="calendario-anno-card ${anno === annoSelezionato ? "selezionato" : ""}"
+                        data-anno="${anno}" aria-pressed="${anno === annoSelezionato}">${anno}</button>
+            `).join("");
+        }
+
+        function collegaSelettoreAnni() {
+            const griglia = document.getElementById("calendarioAnniGriglia");
+            if (!griglia || griglia.dataset.collegato === "true") return;
+            griglia.dataset.collegato = "true";
+            griglia.addEventListener("click", evento => {
+                const card = evento.target.closest("[data-anno]");
+                if (!card) return;
+                const input = document.getElementById("filtroAnno");
+                if (!input) return;
+                input.value = card.dataset.anno;
+                mostraSpeseAnnuali();
+            });
+        }
+
         function renderCalendarioCorrente(meseRiferimento = null) {
             const contenitore = document.getElementById("calendarioCorrente");
             const titolo = document.getElementById("calendarioCorrenteTitolo");
@@ -1506,6 +1726,14 @@
             if (inputGiorno && !inputGiorno.value) inputGiorno.value = dataOggi;
             if (inputSettimana && !inputSettimana.value) inputSettimana.value = dataOggi;
             const vistaAttiva = tipoSchedaAttiva();
+            const areaGiorni = document.getElementById("calendarioGiorniArea");
+            const areaMesi = document.getElementById("calendarioMesiArea");
+            const areaAnni = document.getElementById("calendarioAnniArea");
+            const vistaMensile = vistaAttiva === "mensile";
+            const vistaAnnuale = vistaAttiva === "annuale";
+            if (areaGiorni) areaGiorni.classList.toggle("d-none", vistaMensile || vistaAnnuale);
+            if (areaMesi) areaMesi.classList.toggle("d-none", !vistaMensile);
+            if (areaAnni) areaAnni.classList.toggle("d-none", !vistaAnnuale);
             const selezioneSettimanale = vistaAttiva === "settimanale";
             const dataSelezionata = (selezioneSettimanale ? inputSettimana?.value : inputGiorno?.value) || dataOggi;
             const istruzione = document.getElementById("calendarioCorrenteIstruzione");
@@ -1625,6 +1853,8 @@
             resetFormBudget();
             renderCalendarioCorrente();
             collegaCalendarioSuperiore();
+            collegaSelettoreMesi();
+            collegaSelettoreAnni();
 
             aggiornaBilancio();
 
