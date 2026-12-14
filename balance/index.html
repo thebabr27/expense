@@ -231,6 +231,34 @@
             background: transparent;
         }
 
+        /* Piccolo premio per i giorni con una spesa giornaliera inferiore a 3 euro */
+        .calendario-corrente-cella.giorno-premio {
+            background: #d1fae5;
+            color: #166534;
+            font-weight: 700;
+            box-shadow: inset 0 0 0 1px #86efac;
+            position: relative;
+        }
+
+        .calendario-corrente-cella.giorno-premio::after {
+            content: "★";
+            position: absolute;
+            right: 4px;
+            top: 1px;
+            font-size: 9px;
+            color: #16a34a;
+        }
+
+        .calendario-corrente-cella.oggi.giorno-premio {
+            background: #16a34a;
+            color: #fff;
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, .2);
+        }
+
+        .calendario-corrente-cella.oggi.giorno-premio::after {
+            color: #fff;
+        }
+
         .calendario-corrente-cella.selezionato {
             outline: 2px solid #198754;
             outline-offset: -2px;
@@ -682,6 +710,17 @@
                         </div>
 
                         <div class="mb-3">
+                            <label class="form-label" for="frequenzaSpesa">Ripartizione della spesa</label>
+                            <select class="form-select" id="frequenzaSpesa" required>
+                                <option value="giornaliero">Giornaliera (tutto in un giorno)</option>
+                                <option value="settimanale">Settimanale (divisa su 7 giorni)</option>
+                                <option value="mensile">Mensile (divisa sui giorni del mese)</option>
+                                <option value="annuale">Annuale (divisa sui giorni dell'anno)</option>
+                            </select>
+                            <div class="form-text">L'importo completo viene registrato una sola volta, ma nel bilancio viene distribuito giorno per giorno nel periodo scelto.</div>
+                        </div>
+
+                        <div class="mb-3">
                             <label class="form-label">Categoria</label>
                             <select class="form-select" id="categoriaSpesa" required>
                                 <option value="">Seleziona categoria</option>
@@ -866,6 +905,7 @@
                 descrizione: document.getElementById("descrizioneSpesa").value.trim(),
                 importo: Number(document.getElementById("importoSpesa").value),
                 data: document.getElementById("dataSpesa").value,
+                frequenza: document.getElementById("frequenzaSpesa").value || "giornaliero",
                 categoria: document.getElementById("categoriaSpesa").value,
 
                 modalita: document.querySelector(
@@ -1127,11 +1167,11 @@
             document.getElementById("budgetFiltroPeriodo").innerHTML = html;
         }
 
-        function aggiornaBudgetCard(tipo, listaSpese) {
+        function aggiornaBudgetCard(tipo, inizioPeriodo, finePeriodo) {
             if (tipo !== tipoSchedaAttiva()) return;
 
             const importoBudget = Number(budgets[tipo]) || 0;
-            const totaleSpeso = calcolaTotaleSpese(listaSpese);
+            const totaleSpeso = calcolaTotaleSpeseNelPeriodo(inizioPeriodo, finePeriodo);
             const residuo = importoBudget - totaleSpeso;
             const percentuale = importoBudget > 0 ? (totaleSpeso / importoBudget) * 100 : 0;
 
@@ -1208,6 +1248,55 @@
             return new Date(anno, mese - 1, giorno);
         }
 
+        // Intervallo sul quale distribuire una spesa. Le spese già archiviate
+        // senza frequenza vengono considerate giornaliere per compatibilità.
+        function intervalloRipartizioneSpesa(spesa) {
+            const data = dataDaStringa(spesa.data);
+            const frequenza = spesa.frequenza || "giornaliero";
+            let inizio = new Date(data);
+            let fine = new Date(data);
+
+            if (frequenza === "settimanale") {
+                const giorno = data.getDay();
+                inizio.setDate(data.getDate() + (giorno === 0 ? -6 : 1 - giorno));
+                fine = new Date(inizio);
+                fine.setDate(inizio.getDate() + 6);
+            } else if (frequenza === "mensile") {
+                inizio = new Date(data.getFullYear(), data.getMonth(), 1);
+                fine = new Date(data.getFullYear(), data.getMonth() + 1, 0);
+            } else if (frequenza === "annuale") {
+                inizio = new Date(data.getFullYear(), 0, 1);
+                fine = new Date(data.getFullYear(), 11, 31);
+            }
+
+            return { inizio: dataLocale(inizio), fine: dataLocale(fine) };
+        }
+
+        function giorniTraDate(inizio, fine) {
+            const [ai, mi, gi] = inizio.split("-").map(Number);
+            const [af, mf, gf] = fine.split("-").map(Number);
+            const utcInizio = Date.UTC(ai, mi - 1, gi);
+            const utcFine = Date.UTC(af, mf - 1, gf);
+            return Math.round((utcFine - utcInizio) / 86400000) + 1;
+        }
+
+        // Quota di una singola spesa attribuibile a un intervallo di date.
+        function quotaSpesaNelPeriodo(spesa, inizioPeriodo, finePeriodo) {
+            const intervallo = intervalloRipartizioneSpesa(spesa);
+            const inizio = intervallo.inizio > inizioPeriodo ? intervallo.inizio : inizioPeriodo;
+            const fine = intervallo.fine < finePeriodo ? intervallo.fine : finePeriodo;
+            if (inizio > fine) return 0;
+
+            const giorniTotali = giorniTraDate(intervallo.inizio, intervallo.fine);
+            const giorniSovrapposti = giorniTraDate(inizio, fine);
+            return (Number(spesa.importo) || 0) * giorniSovrapposti / giorniTotali;
+        }
+
+        function calcolaTotaleSpeseNelPeriodo(inizio, fine) {
+            return spese.reduce((totale, spesa) =>
+                totale + quotaSpesaNelPeriodo(spesa, inizio, fine), 0);
+        }
+
         function formatDataBreve(valore) {
             return dataDaStringa(valore).toLocaleDateString("it-IT");
         }
@@ -1258,6 +1347,7 @@
                 <tr>
                     <td>
                         <strong>${escapeHTML(s.descrizione)}</strong>
+                        <div class="small text-muted">${escapeHTML(({giornaliero:"Giornaliera",settimanale:"Ripartita settimanalmente",mensile:"Ripartita mensilmente",annuale:"Ripartita annualmente"})[s.frequenza || "giornaliero"])}</div>
                         ${s.note ? `<div class="small text-muted">${escapeHTML(s.note)}</div>` : ""}
                     </td>
 
@@ -1342,7 +1432,7 @@
                 s.data >= dataInizio && s.data <= dataFine
             );
 
-            aggiornaBudgetCard("settimanale", speseSettimanali);
+            aggiornaBudgetCard("settimanale", dataInizio, dataFine);
 
             document.getElementById("filtroSettimana").value = dataSelezionata;
             document.getElementById("budgetFiltroPeriodo").innerHTML = `
@@ -1376,7 +1466,9 @@
                 s.data.startsWith(periodo)
             );
 
-            aggiornaBudgetCard("mensile", speseMensili);
+            const inizioMese = `${periodo}-01`;
+            const fineMese = dataLocale(new Date(annoSelezionato, meseSelezionato, 0));
+            aggiornaBudgetCard("mensile", inizioMese, fineMese);
 
             const toolbarHTML = `
                 <div class="d-flex gap-2 flex-wrap align-items-end">
@@ -1420,7 +1512,7 @@
                 s.data.startsWith(String(annoSelezionato))
             );
 
-            aggiornaBudgetCard("annuale", speseAnnuali);
+            aggiornaBudgetCard("annuale", `${annoSelezionato}-01-01`, `${annoSelezionato}-12-31`);
 
             const toolbarHTML = `
         <div>
@@ -1458,10 +1550,13 @@
                 document.getElementById("filtroData")?.value || dataLocale();
 
             const speseGiornaliere = spese
-                .filter(s => s.data === dataSelezionata)
+                .filter(s => {
+                    const intervallo = intervalloRipartizioneSpesa(s);
+                    return dataSelezionata >= intervallo.inizio && dataSelezionata <= intervallo.fine;
+                })
                 .sort((a, b) => b.id - a.id);
 
-            aggiornaBudgetCard("giornaliero", speseGiornaliere);
+            aggiornaBudgetCard("giornaliero", dataSelezionata, dataSelezionata);
 
             document.getElementById("filtroData").value = dataSelezionata;
             document.getElementById("budgetFiltroPeriodo").innerHTML = `
@@ -1504,6 +1599,7 @@
                 <tr>
                     <td>
                         <strong>${escapeHTML(s.descrizione)}</strong>
+                        <div class="small text-muted">${escapeHTML(({giornaliero:"Giornaliera",settimanale:"Ripartita settimanalmente",mensile:"Ripartita mensilmente",annuale:"Ripartita annualmente"})[s.frequenza || "giornaliero"])}</div>
                         ${s.note ? `<div class="small text-muted">${escapeHTML(s.note)}</div>` : ""}
                     </td>
 
@@ -1520,7 +1616,8 @@
 </td>
 
                     <td class="text-end text-danger fw-semibold">
-                        ${formatEuro(s.importo)}
+                        ${formatEuro(quotaSpesaNelPeriodo(s, dataSelezionata, dataSelezionata))}
+                        <div class="small text-muted">su ${formatEuro(s.importo)} totali</div>
                     </td>
 
                 <td class="text-center text-nowrap">
@@ -1585,6 +1682,7 @@
             document.getElementById("descrizioneSpesa").value = spesa.descrizione;
             document.getElementById("importoSpesa").value = spesa.importo;
             document.getElementById("dataSpesa").value = spesa.data;
+            document.getElementById("frequenzaSpesa").value = spesa.frequenza || "giornaliero";
             document.getElementById("categoriaSpesa").value = spesa.categoria;
             document.getElementById("noteSpesa").value = spesa.note || "";
 
@@ -1789,15 +1887,24 @@
                 const valore = dataLocale(data);
                 const nellaSettimana = selezioneSettimanale &&
                     data >= lunediSelezionato && data <= domenicaSelezionata;
+                // I giorni già trascorsi (e oggi) con meno di 3 euro di spesa
+                // ricevono un piccolo contrassegno-premio verde.
+                const giornoNonFuturo = valore <= dataOggi;
+                const totaleGiornaliero = calcolaTotaleSpeseNelPeriodo(valore, valore);
+                const giornoPremio = giornoNonFuturo && totaleGiornaliero < 3;
                 const classi = [
                     "calendario-corrente-cella",
+                    giornoPremio ? "giorno-premio" : "",
                     selezioneSettimanale && nellaSettimana ? "settimana-selezionata" : "",
                     selezioneSettimanale && valore === dataLocale(lunediSelezionato) ? "settimana-inizio" : "",
                     selezioneSettimanale && valore === dataLocale(domenicaSelezionata) ? "settimana-fine" : "",
                     selezioneSettimanale && valore === dataSelezionata ? "settimana-giorno-scelto" : (!selezioneSettimanale && valore === dataSelezionata ? "selezionato" : ""),
                     valore === dataOggi ? "oggi" : ""
                 ].filter(Boolean).join(" ");
-                html += `<button type="button" class="${classi}" data-calendario-data="${valore}" aria-label="Seleziona ${data.toLocaleDateString('it-IT')}">${giorno}</button>`;
+                const descrizionePremio = giornoPremio
+                    ? ` Giorno premio: hai speso ${totaleGiornaliero.toLocaleString("it-IT", { style: "currency", currency: "EUR" })}.`
+                    : "";
+                html += `<button type="button" class="${classi}" data-calendario-data="${valore}" aria-label="Seleziona ${data.toLocaleDateString('it-IT')}.${descrizionePremio}" title="${giornoPremio ? "★ Giorno premio: meno di 3 €" : ""}">${giorno}${giornoPremio ? '<span class="visually-hidden"> ★</span>' : ''}</button>`;
             }
 
             contenitore.innerHTML = html;
