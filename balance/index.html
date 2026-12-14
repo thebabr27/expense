@@ -249,6 +249,21 @@
             color: #16a34a;
         }
 
+        .calendario-corrente-cella.giorno-fuori-budget {
+            background: #fee2e2;
+            color: #991b1b;
+            font-weight: 700;
+            box-shadow: inset 0 0 0 1px #fca5a5;
+        }
+        .calendario-corrente-cella.giorno-fuori-budget::after {
+            content: "!";
+            position: absolute;
+            right: 5px;
+            top: 1px;
+            font-size: 10px;
+            color: #dc2626;
+        }
+
         .calendario-corrente-cella.oggi.giorno-premio {
             background: #16a34a;
             color: #fff;
@@ -1301,107 +1316,47 @@
             return dataDaStringa(valore).toLocaleDateString("it-IT");
         }
 
-        function creaTabellaSpese(lista) {
-
+        function creaTabellaSpese(lista, inizioPeriodo, finePeriodo) {
             const speseOrdinate = [...lista].sort((a, b) => {
-                if (a.data !== b.data) {
-                    return b.data.localeCompare(a.data);
-                }
-                return b.id - a.id;
+                const ia = intervalloRipartizioneSpesa(a).inizio;
+                const ib = intervalloRipartizioneSpesa(b).inizio;
+                return ib.localeCompare(ia) || b.id - a.id;
             });
-
             let html = `
-            <div class="table-responsive">
-            <table class="table table-hover align-middle">
-
-                <thead class="table-light">
-                    <tr>
-                        <th>Descrizione</th>
-                        <th>Data</th>
-                        <th>Categoria</th>
-                        <th>Modalità</th>
-                        <th class="text-end">Importo</th>
-                        <th class="text-center">Azioni</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-    `;
-
-            if (speseOrdinate.length === 0) {
-
-                html += `
-            <tr>
-                <td colspan="6" class="text-center text-muted py-4">
-                    <i class="bi bi-receipt fs-3 d-block mb-2"></i>
-                    Nessuna spesa registrata in questo periodo.
-                </td>
-            </tr>
-        `;
-
+            <div class="table-responsive"><table class="table table-hover align-middle">
+                <thead class="table-light"><tr>
+                    <th>Descrizione</th><th>Periodo di ripartizione</th><th>Categoria</th><th>Modalità</th>
+                    <th class="text-end">Ripartito di totale</th><th class="text-center">Azioni</th>
+                </tr></thead><tbody>`;
+            if (!speseOrdinate.length) {
+                html += `<tr><td colspan="6" class="text-center text-muted py-4"><i class="bi bi-receipt fs-3 d-block mb-2"></i>Nessuna spesa registrata in questo periodo.</td></tr>`;
             } else {
-
                 speseOrdinate.forEach(s => {
-
-                    html += `
-                <tr>
-                    <td>
-                        <strong>${escapeHTML(s.descrizione)}</strong>
-                        <div class="small text-muted">${escapeHTML(({giornaliero:"Giornaliera",settimanale:"Ripartita settimanalmente",mensile:"Ripartita mensilmente",annuale:"Ripartita annualmente"})[s.frequenza || "giornaliero"])}</div>
-                        ${s.note ? `<div class="small text-muted">${escapeHTML(s.note)}</div>` : ""}
-                    </td>
-
-                    <td class="text-nowrap">
-                        ${formatDataBreve(s.data)}
-                    </td>
-
-                    <td>
-                        <span class="badge bg-light text-dark">
-                            ${escapeHTML(s.categoria)}
-                        </span>
-                    </td>
-
-                    <td>
-                        <span class="badge bg-light text-dark">
-                            ${escapeHTML(s.modalita || "Non specificata")}
-                        </span>
-                    </td>
-
-                    <td class="text-end text-danger fw-semibold text-nowrap">
-                        ${formatEuro(s.importo)}
-                    </td>
-
-                    <td class="text-center text-nowrap">
-                        <button type="button"
-                                class="btn btn-sm btn-outline-primary me-1"
-                                onclick="modificaSpesa(${s.id})"
-                                title="Modifica spesa">
-                            <i class="bi bi-pencil"></i>
-                        </button>
-
-                        <button type="button"
-                                class="btn btn-sm btn-outline-danger"
-                                onclick="eliminaSpesa(${s.id})"
-                                title="Elimina spesa">
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    </td>
-                </tr>
-            `;
-
+                    const intervallo = intervalloRipartizioneSpesa(s);
+                    const dal = inizioPeriodo || intervallo.inizio;
+                    const al = finePeriodo || intervallo.fine;
+                    const quota = quotaSpesaNelPeriodo(s, dal, al);
+                    if (quota <= 0) return;
+                    const inizioVisibile = intervallo.inizio > dal ? intervallo.inizio : dal;
+                    const fineVisibile = intervallo.fine < al ? intervallo.fine : al;
+                    html += `<tr>
+                        <td><strong>${escapeHTML(s.descrizione)}</strong>
+                            <div class="small text-muted">${escapeHTML(({giornaliero:"Giornaliera",settimanale:"Ripartita settimanalmente",mensile:"Ripartita mensilmente",annuale:"Ripartita annualmente"})[s.frequenza || "giornaliero"])}</div>
+                            ${s.note ? `<div class="small text-muted">${escapeHTML(s.note)}</div>` : ""}</td>
+                        <td class="text-nowrap">${formatDataBreve(inizioVisibile)}${inizioVisibile !== fineVisibile ? ` – ${formatDataBreve(fineVisibile)}` : ""}</td>
+                        <td><span class="badge bg-light text-dark">${escapeHTML(s.categoria)}</span></td>
+                        <td><span class="badge bg-light text-dark">${escapeHTML(s.modalita || "Non specificata")}</span></td>
+                        <td class="text-end text-danger fw-semibold text-nowrap">${formatEuro(quota)}
+                            <div class="small text-muted">di ${formatEuro(s.importo)} totali</div></td>
+                        <td class="text-center text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="modificaSpesa(${s.id})" title="Modifica spesa"><i class="bi bi-pencil"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminaSpesa(${s.id})" title="Elimina spesa"><i class="bi bi-trash"></i></button>
+                        </td></tr>`;
                 });
-
             }
-
-            html += `
-                </tbody>
-            </table>
-        </div>
-    `;
-
+            html += `</tbody></table></div>`;
             return html;
         }
-
 
         // ========================================
         // VISUALIZZAZIONE SPESE SETTIMANALI
@@ -1428,9 +1383,10 @@
             const dataInizio = dataLocale(inizioSettimana);
             const dataFine = dataLocale(fineSettimana);
 
-            const speseSettimanali = spese.filter(s =>
-                s.data >= dataInizio && s.data <= dataFine
-            );
+            const speseSettimanali = spese.filter(s => {
+                const intervallo = intervalloRipartizioneSpesa(s);
+                return intervallo.inizio <= dataFine && intervallo.fine >= dataInizio;
+            });
 
             aggiornaBudgetCard("settimanale", dataInizio, dataFine);
 
@@ -1438,7 +1394,7 @@
             document.getElementById("budgetFiltroPeriodo").innerHTML = `
                 <div class="small text-muted">Settimana: ${formatDataBreve(dataInizio)} - ${formatDataBreve(dataFine)}</div>
             `;
-            contenitore.innerHTML = creaTabellaSpese(speseSettimanali);
+            contenitore.innerHTML = creaTabellaSpese(speseSettimanali, dataInizio, dataFine);
         }
 
 
@@ -1462,12 +1418,12 @@
 
             const periodo = `${annoSelezionato}-${meseFormato}`;
 
-            const speseMensili = spese.filter(s =>
-                s.data.startsWith(periodo)
-            );
-
             const inizioMese = `${periodo}-01`;
             const fineMese = dataLocale(new Date(annoSelezionato, meseSelezionato, 0));
+            const speseMensili = spese.filter(s => {
+                const intervallo = intervalloRipartizioneSpesa(s);
+                return intervallo.inizio <= fineMese && intervallo.fine >= inizioMese;
+            });
             aggiornaBudgetCard("mensile", inizioMese, fineMese);
 
             const toolbarHTML = `
@@ -1489,7 +1445,7 @@
 
             aggiornaFiltroPeriodo("mensile", toolbarHTML);
 
-            contenitore.innerHTML = creaTabellaSpese(speseMensili);
+            contenitore.innerHTML = creaTabellaSpese(speseMensili, inizioMese, fineMese);
             renderSelettoreMesi(annoSelezionato, meseSelezionato);
 
             document.getElementById("filtroAnnoMese")?.addEventListener("change", mostraSpeseMensili);
@@ -1508,11 +1464,14 @@
                 document.getElementById("filtroAnno")?.value || oggi.getFullYear()
             );
 
-            const speseAnnuali = spese.filter(s =>
-                s.data.startsWith(String(annoSelezionato))
-            );
+            const inizioAnno = `${annoSelezionato}-01-01`;
+            const fineAnno = `${annoSelezionato}-12-31`;
+            const speseAnnuali = spese.filter(s => {
+                const intervallo = intervalloRipartizioneSpesa(s);
+                return intervallo.inizio <= fineAnno && intervallo.fine >= inizioAnno;
+            });
 
-            aggiornaBudgetCard("annuale", `${annoSelezionato}-01-01`, `${annoSelezionato}-12-31`);
+            aggiornaBudgetCard("annuale", inizioAnno, fineAnno);
 
             const toolbarHTML = `
         <div>
@@ -1530,7 +1489,7 @@
 
             aggiornaFiltroPeriodo("annuale", toolbarHTML);
 
-            contenitore.innerHTML = creaTabellaSpese(speseAnnuali);
+            contenitore.innerHTML = creaTabellaSpese(speseAnnuali, inizioAnno, fineAnno);
             renderSelettoreAnni(annoSelezionato);
 
             document.getElementById("filtroAnno")?.addEventListener("change", mostraSpeseAnnuali);
@@ -1572,7 +1531,7 @@
                         <th>Descrizione</th>
                         <th>Categoria</th>
                         <th>Modalità</th>
-                        <th class="text-end">Importo</th>
+                        <th class="text-end">Ripartito di totale</th>
                         <th class="text-center">Azioni</th>
                     </tr>
                 </thead>
@@ -1617,7 +1576,7 @@
 
                     <td class="text-end text-danger fw-semibold">
                         ${formatEuro(quotaSpesaNelPeriodo(s, dataSelezionata, dataSelezionata))}
-                        <div class="small text-muted">su ${formatEuro(s.importo)} totali</div>
+                        <div class="small text-muted">di ${formatEuro(s.importo)} totali</div>
                     </td>
 
                 <td class="text-center text-nowrap">
@@ -1887,24 +1846,41 @@
                 const valore = dataLocale(data);
                 const nellaSettimana = selezioneSettimanale &&
                     data >= lunediSelezionato && data <= domenicaSelezionata;
-                // I giorni già trascorsi (e oggi) con meno di 3 euro di spesa
-                // ricevono un piccolo contrassegno-premio verde.
+                // Il contrassegno riflette il saldo del periodo della vista attiva:
+                // giorno nella vista giornaliera, settimana lunedì-domenica nella settimanale.
                 const giornoNonFuturo = valore <= dataOggi;
-                const totaleGiornaliero = calcolaTotaleSpeseNelPeriodo(valore, valore);
-                const giornoPremio = giornoNonFuturo && totaleGiornaliero < 3;
+                let inizioBilancio = valore;
+                let fineBilancio = valore;
+                let tipoBilancio = "giornaliero";
+                if (selezioneSettimanale) {
+                    const lunedi = new Date(data);
+                    lunedi.setDate(lunedi.getDate() - ((lunedi.getDay() + 6) % 7));
+                    const domenica = new Date(lunedi);
+                    domenica.setDate(domenica.getDate() + 6);
+                    inizioBilancio = dataLocale(lunedi);
+                    fineBilancio = dataLocale(domenica);
+                    tipoBilancio = "settimanale";
+                }
+                const spesoPeriodo = calcolaTotaleSpeseNelPeriodo(inizioBilancio, fineBilancio);
+                const budgetPeriodo = Number(budgets[tipoBilancio]) || 0;
+                const saldoPeriodo = budgetPeriodo - spesoPeriodo;
+                const giornoPremio = giornoNonFuturo && budgetPeriodo > 0 && saldoPeriodo >= 0;
+                const giornoFuoriBudget = giornoNonFuturo && budgetPeriodo > 0 && saldoPeriodo < 0;
                 const classi = [
                     "calendario-corrente-cella",
                     giornoPremio ? "giorno-premio" : "",
+                    giornoFuoriBudget ? "giorno-fuori-budget" : "",
                     selezioneSettimanale && nellaSettimana ? "settimana-selezionata" : "",
                     selezioneSettimanale && valore === dataLocale(lunediSelezionato) ? "settimana-inizio" : "",
                     selezioneSettimanale && valore === dataLocale(domenicaSelezionata) ? "settimana-fine" : "",
                     selezioneSettimanale && valore === dataSelezionata ? "settimana-giorno-scelto" : (!selezioneSettimanale && valore === dataSelezionata ? "selezionato" : ""),
                     valore === dataOggi ? "oggi" : ""
                 ].filter(Boolean).join(" ");
-                const descrizionePremio = giornoPremio
-                    ? ` Giorno premio: hai speso ${totaleGiornaliero.toLocaleString("it-IT", { style: "currency", currency: "EUR" })}.`
-                    : "";
-                html += `<button type="button" class="${classi}" data-calendario-data="${valore}" aria-label="Seleziona ${data.toLocaleDateString('it-IT')}.${descrizionePremio}" title="${giornoPremio ? "★ Giorno premio: meno di 3 €" : ""}">${giorno}${giornoPremio ? '<span class="visually-hidden"> ★</span>' : ''}</button>`;
+                const descrizionePremio = budgetPeriodo > 0
+                    ? ` Saldo ${selezioneSettimanale ? "settimanale" : "giornaliero"}: ${formatEuro(saldoPeriodo)}.`
+                    : " Budget non impostato.";
+                const titoloSaldo = budgetPeriodo > 0 ? `${saldoPeriodo >= 0 ? "★ Budget rispettato" : "Budget superato"}: ${formatEuro(saldoPeriodo)}` : "Imposta un budget per visualizzare il saldo";
+                html += `<button type="button" class="${classi}" data-calendario-data="${valore}" aria-label="Seleziona ${data.toLocaleDateString('it-IT')}.${descrizionePremio}" title="${titoloSaldo}">${giorno}${giornoPremio ? '<span class="visually-hidden"> ★</span>' : ''}</button>`;
             }
 
             contenitore.innerHTML = html;
